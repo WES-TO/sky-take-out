@@ -115,4 +115,33 @@ public class EmployeeController {
         employeeService.startOrStop(status,id);
         return Result.success();
     }
+
+
+    /**
+     * 根据员工id查询信息
+     * @param id
+     * @return
+     */
+    @GetMapping("/{id}")
+    @ApiOperation("根据员工id查询信息")
+    public Result<Employee> getById(@PathVariable Long id) {
+        // 调用 service 层的方法，传入 id，查询员工信息
+        Employee employee = employeeService.getById(id);  // 注意加括号和传参
+
+        // 把员工信息封装到统一返回对象中，返回给前端
+        return Result.success(employee);
+    }
+
+    /**
+     * 编辑员工信息
+     * @param employeeDTO
+     * @return
+     */
+    @PutMapping
+    @ApiOperation("编辑员工信息")
+    public Result update(@RequestBody EmployeeDTO employeeDTO) {
+        log.info("编辑员工信息,{}", employeeDTO);
+        employeeService.update(employeeDTO);
+        return Result.success();
+    }
 }
