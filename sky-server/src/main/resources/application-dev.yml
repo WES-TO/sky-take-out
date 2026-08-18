@@ -6,3 +6,8 @@ sky:
     database: sky_take_out
     username: root
     password: 123456
+  alioss:
+    endpoint:  oss-cn-beijing.aliyuncs.com
+    access-key-id: LTAI5t5mUZ6Fc6cJMUhF4f6f
+    access-key-secret: YTWm1axqOWSg3aIgBwMTh7cvu5whrx
+    bucket-name: java-go-study
