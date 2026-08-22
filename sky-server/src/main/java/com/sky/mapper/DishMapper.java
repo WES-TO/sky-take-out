@@ -47,6 +47,14 @@ public interface DishMapper {
     Dish getById(Long id);
 
     /**
+     * 根据分类id查询菜品
+     * @param dish
+     * @return
+     */
+
+    List<Dish> list(Dish dish);
+
+    /**
      * 根据主键删除菜品数据
      * @param id
      */

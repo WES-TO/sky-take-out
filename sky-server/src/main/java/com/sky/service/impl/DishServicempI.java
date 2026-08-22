@@ -33,8 +33,7 @@ public class DishServicempI implements DishService {
     private DishFlavorMapper dishFlavorMapper;
     @Autowired
     private SetmealDishMapper setmealDishMapper;
-
-    /**
+   /**
      * 新增菜品和对应的口味
      * @param dishDTO
      */
@@ -159,5 +158,22 @@ public class DishServicempI implements DishService {
             //向口味表插入多条数据
             dishFlavorMapper.insertBatch(flavors);
         }
+    }
+
+    /**
+     * 根据分类id查询菜品
+     * @param categoryId
+     * @return
+     */
+    @Override
+    public List<Dish> list(Long categoryId) {
+        // 1. 调用 Mapper 查询数据（具体的 SQL 在 DishMapper 里写）
+       Dish dish = Dish.builder()
+               .categoryId(categoryId)
+               .status(StatusConstant.ENABLE)
+               .build();
+
+        // 2. 直接将结果返回给 Controller
+        return dishMapper.list(dish);
     }
 }
