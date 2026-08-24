@@ -10,4 +10,22 @@
         values (#{categoryId},#{name},#{price},#{status},#{description},#{image},#{createTime},#{updateTime},#{createUser},#{updateUser})
     </insert>
 
+    <select id="pageQuery" resultType="com.sky.entity.Setmeal">
+        select * from setmeal
+        <where>
+            <!-- 名称模糊查询 -->
+            <if test="name != null and name !=''">
+                and name like concat('%',#{name},'%')
+            </if>
+            <!-- 分类id精确查询 -->
+            <if test="categoryId != null">
+                and category_id = #{categoryId}
+            </if>
+            <!-- 状态精确查询 -->
+            <if test="status != null">
+                and status = #{status}
+            </if>
+        </where>
+    </select>
+
 </mapper>
