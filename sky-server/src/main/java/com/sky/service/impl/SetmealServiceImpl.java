@@ -2,6 +2,7 @@ package com.sky.service.impl;
 
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
+import com.sky.constant.StatusConstant;
 import com.sky.dto.SetmealDTO;
 import com.sky.dto.SetmealPageQueryDTO;
 import com.sky.entity.Setmeal;
@@ -78,5 +79,30 @@ public class SetmealServiceImpl implements SetmealService {
         //封装成统一的PageResult返回
 
         return new PageResult(page.getTotal(),page.getResult());
+    }
+
+    /**
+     * 批量删除套餐
+     * @param ids
+     */
+    @Transactional
+    @Override
+    public void deleteBatch(List<Long> ids) {
+        // 1. 根据 id 查询套餐状态
+        List<Setmeal> setmeals = setmealMapper.selectByIds(ids);
+        if (setmeals != null && setmeals.isEmpty()) {
+            // 2. 如果套餐还在起售状态，不能删除
+            for(Setmeal setmeal : setmeals){
+                if (setmeal.getStatus() == StatusConstant.ENABLE) {
+                    throw new RuntimeException("套餐正在起售中，不能删除");
+                }
+            }
+        }
+        // 3. 删除套餐和菜品的关联关系（先删从表）
+        setmealDishMapper.deleteBySetmealIds(ids);
+
+        // 4. 删除套餐本身（再删主表）
+        setmealMapper.deleteByIds(ids);
+
     }
 }
