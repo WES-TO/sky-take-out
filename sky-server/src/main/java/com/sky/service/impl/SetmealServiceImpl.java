@@ -3,10 +3,12 @@ package com.sky.service.impl;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import com.sky.constant.StatusConstant;
+import com.sky.context.BaseContext;
 import com.sky.dto.SetmealDTO;
 import com.sky.dto.SetmealPageQueryDTO;
 import com.sky.entity.Setmeal;
 import com.sky.entity.SetmealDish;
+import com.sky.exception.CustomException;
 import com.sky.mapper.DishMapper;
 import com.sky.mapper.SetmealDishMapper;
 import com.sky.mapper.SetmealMapper;
@@ -17,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -90,11 +93,11 @@ public class SetmealServiceImpl implements SetmealService {
     public void deleteBatch(List<Long> ids) {
         // 1. 根据 id 查询套餐状态
         List<Setmeal> setmeals = setmealMapper.selectByIds(ids);
-        if (setmeals != null && setmeals.isEmpty()) {
+        if (setmeals != null && !setmeals.isEmpty()) {
             // 2. 如果套餐还在起售状态，不能删除
             for(Setmeal setmeal : setmeals){
                 if (setmeal.getStatus() == StatusConstant.ENABLE) {
-                    throw new RuntimeException("套餐正在起售中，不能删除");
+                    throw new CustomException("套餐正在起售中，不能删除");
                 }
             }
         }
@@ -104,5 +107,40 @@ public class SetmealServiceImpl implements SetmealService {
         // 4. 删除套餐本身（再删主表）
         setmealMapper.deleteByIds(ids);
 
+    }
+
+    /**
+     * 套餐起售,停售
+     * @param status
+     * @param id
+     */
+    @Override
+    public void startOrStop(Integer status, Long id) {
+        // 1. 构建更新对象
+        Setmeal setmeal = Setmeal.builder()
+                .id(id)
+                .status(status)
+                .build();
+
+        // 2. 开启公共字段自动填充（如果是用了 AutoFill 切面）
+        // (通常业务层的自动填充需要通过 ThreadLocal 获取当前登录用户，然后由 AOP 切面去填)
+        // 可以手动设置：
+
+        setmeal.setUpdateTime(LocalDateTime.now());
+        setmeal.setUpdateUser(BaseContext.getCurrentId());
+
+        //3.执行更新
+        setmealMapper.update(setmeal);
+
+    }
+
+    /**
+     * 根据id查询套餐
+     * @param id
+     * @return
+     */
+    @Override
+    public Setmeal getById(Long id) {
+        return setmealMapper.getById(id);
     }
 }

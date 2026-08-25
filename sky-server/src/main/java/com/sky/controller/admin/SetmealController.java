@@ -1,6 +1,7 @@
 package com.sky.controller.admin;
 import com.sky.dto.SetmealDTO;
 import com.sky.dto.SetmealPageQueryDTO;
+import com.sky.entity.Setmeal;
 import com.sky.result.PageResult;
 import com.sky.result.Result;
 import com.sky.service.SetmealService;
@@ -58,5 +59,32 @@ public class SetmealController {
         log.info("批量删除套餐:{}",ids);
         setmealService.deleteBatch(ids);
         return Result.success();
+    }
+
+    /**
+     * 套餐起售,停售
+     * @param status
+     * @param id
+     * @return
+     */
+    @PostMapping("/status/{status}")
+    @ApiOperation("套餐起售,停售")
+    public Result startOrStop(@PathVariable Integer status,@RequestParam Long id){
+        log.info("套餐起售,停售:{},{}",status,id);
+        setmealService.startOrStop(status,id);
+        return Result.success();
+    }
+
+    /**
+     * 根据id查询套餐
+     * @param id
+     * @return
+     */
+    @GetMapping("/{id}")
+    @ApiOperation("根据id查询套餐")
+    public Result<Setmeal> getById(@PathVariable Long id){
+        log.info("根据id查询套餐:{}",id);
+        Setmeal setmeal = setmealService.getById(id);
+        return  Result.success(setmeal);
     }
 }
