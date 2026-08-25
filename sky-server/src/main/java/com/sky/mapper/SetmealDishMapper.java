@@ -26,4 +26,10 @@ public interface SetmealDishMapper {
      * @param ids
      */
     void deleteBySetmealIds(@Param("setmealIds") List<Long> ids);
+
+    /**
+     * 根据套餐id删除关联的菜品
+     * @param id
+     */
+    void deleteBySetmealId(Long id);
 }

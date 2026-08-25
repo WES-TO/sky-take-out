@@ -143,4 +143,38 @@ public class SetmealServiceImpl implements SetmealService {
     public Setmeal getById(Long id) {
         return setmealMapper.getById(id);
     }
+
+    /**
+     * 修改套餐
+     * @param setmealDTO
+     */
+    @Override
+    public void updeta(SetmealDTO setmealDTO) {
+        //1. 把 DTO 转换成实体类
+        Setmeal setmeal = new Setmeal();
+        BeanUtils.copyProperties(setmealDTO, setmeal);
+
+        //2. 补全自动填充字段（或者使用 AOP 切面）
+        setmeal.setUpdateTime(LocalDateTime.now());
+        setmeal.setUpdateUser(BaseContext.getCurrentId());
+
+        //3. 更新套餐主表（使用你之前写好的动态 update SQL）
+        setmealMapper.update(setmeal);
+
+        //4. 取出菜品列表
+        List<SetmealDish> setmealDishes = setmealDTO.getSetmealDishes();
+        if (setmealDishes != null && setmealDishes.size() > 0) {
+            //5. 先删除旧的关联菜品（这是修改套餐的标准做法！）
+            setmealDishMapper.deleteBySetmealId(setmealDTO.getId());
+
+            // 6. 重新给每个菜品绑定套餐 ID
+            setmealDishes.forEach(setmealDish -> {
+                setmealDish.setSetmealId(setmealDTO.getId());
+            });
+
+            // 7. 重新批量插入新的关联菜品
+            setmealDishMapper.insertBatch(setmealDishes);
+        }
+
+    }
 }

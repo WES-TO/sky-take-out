@@ -26,6 +26,9 @@
             #{setmealId}
         </foreach>
     </delete>
+    <delete id="deleteBySetmealId">
+        delete from setmeal_dish where setmeal_id = #{setmealId}
+    </delete>
 
 
 </mapper>

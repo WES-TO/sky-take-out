@@ -87,4 +87,17 @@ public class SetmealController {
         Setmeal setmeal = setmealService.getById(id);
         return  Result.success(setmeal);
     }
+
+    /**
+     * 修改套餐
+     * @param setmealDTO
+     * @return
+     */
+    @PutMapping
+    @ApiOperation("修改套餐")
+    public Result update(@RequestBody SetmealDTO setmealDTO){
+        log.info("修改套餐,{}",setmealDTO);
+        setmealService.updeta(setmealDTO);
+        return Result.success();
+    }
 }
