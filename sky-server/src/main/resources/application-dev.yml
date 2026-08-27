@@ -11,3 +11,7 @@ sky:
     access-key-id: LTAI5t5mUZ6Fc6cJMUhF4f6f
     access-key-secret: YTWm1axqOWSg3aIgBwMTh7cvu5whrx
     bucket-name: java-go-study
+  redis:
+    host: localhost
+    port: 6379
+    database: 10
