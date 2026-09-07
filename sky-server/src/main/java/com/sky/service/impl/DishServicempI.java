@@ -201,4 +201,21 @@ public class DishServicempI implements DishService {
 
         return dishVOList;
     }
+
+    /*
+     * 菜品的起售,停售
+     * @param status
+     * @param id
+     */
+    @Override
+    public void startOrStop(Integer status, Long id) {
+        //构建轻量级对象
+        Dish dish = Dish.builder()
+                .id(id)
+                .status(status)
+                .build();
+
+        //调用mapper更新
+        dishMapper.update(dish);
+    }
 }
