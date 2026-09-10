@@ -88,6 +88,32 @@ public class ShoppingCartServiceImpl implements ShoppingCartService {
         }
     }
 
+    @Override
+    public void subShoppingCart(ShoppingCartDTO shoppingCartDTO) {
+        //构建查询条件（当前用户 + 目标商品）
+        ShoppingCart shoppingCart = new ShoppingCart();
+        BeanUtils.copyProperties(shoppingCartDTO, shoppingCart);
+        Long userId = BaseContext.getCurrentId();
+        shoppingCart.setUserId(userId);
+
+        //查询当前用户购物车中该商品是否存在
+        List<ShoppingCart> list = shoppingCartMapper.list(shoppingCart);
+
+        if (list != null && list.size() > 0) {
+            ShoppingCart cart = list.get(0);
+
+            //如果数量大于 1，就减 1 并更新
+            if(cart.getNumber() > 1){
+                cart.setNumber(cart.getNumber() - 1);
+                shoppingCartMapper.updateNumberById(cart);
+            }else {
+                //如果数量等于 1，直接删除这条购物车记录
+                shoppingCartMapper.deleteById(cart.getId());
+            }
+        }
+        //如果没查到（list 为空），说明购物车本来就没有这个商品，什么都不用做
+    }
+
     /**
      * 查看购物车
      * @return
