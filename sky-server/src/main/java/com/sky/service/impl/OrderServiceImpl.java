@@ -21,6 +21,7 @@ import com.sky.properties.ShopProperties;
 import com.sky.result.PageResult;
 import com.sky.service.BaiduMapService;
 import com.sky.service.OrderService;
+import com.sky.utils.WeChatPayUtil;
 import com.sky.vo.OrderSubmitVO;
 import com.sky.vo.OrderVO;
 import lombok.SneakyThrows;
@@ -57,6 +58,8 @@ public class OrderServiceImpl implements OrderService{
     private ShopProperties shopProperties;
 
     private final double MAX_DISTANCE = 5000; // 5公里
+    @Autowired
+    private WeChatPayUtil weChatPayUtil;
 
     /**
      * 用户下单
@@ -152,6 +155,11 @@ public class OrderServiceImpl implements OrderService{
         }
     }
 
+    /**
+     * 历史订单查询
+     * @param ordersPageQueryDTO
+     * @return
+     */
     @Override
     public PageResult pageQuery(OrdersPageQueryDTO ordersPageQueryDTO) {
         //1.获取当前用户id,并设置到订单查询参数中
@@ -177,6 +185,11 @@ public class OrderServiceImpl implements OrderService{
         return new PageResult(page.getTotal(),orderVOList);
     }
 
+    /**
+     * 查询订单详情
+     * @param id
+     * @return
+     */
     @Override
     public OrderVO getById(Long id) {
         //1.根据id查询订单主表信息
@@ -192,5 +205,45 @@ public class OrderServiceImpl implements OrderService{
 
         return orderVO;
 
+    }
+
+    /**
+     * 取消订单
+     * @param id
+     */
+    @Override
+    public void cancel(Long id) throws Exception {
+        //1.根据id查询订单
+        Orders ordersDB = orderMapper.getById(id);
+
+        //2/校检订单是否存在
+        if(ordersDB == null){
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+
+        //3.校检订单状态,只有待付款和待接单可以取消
+        if(ordersDB.getStatus() > Orders.TO_BE_CONFIRMED){
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
+
+        Orders orders = new Orders();
+        orders.setId(ordersDB.getId());
+        orders.setStatus(Orders.CANCELLED);
+        orders.setCancelReason("用户取消");
+        orders.setCancelTime(LocalDateTime.now());
+
+        //4.待接单状态下取消,订单已支付,需要退款
+        if(ordersDB.getStatus().equals(Orders.TO_BE_CONFIRMED)){
+            //调用微信支付退款接口(金额单位:元,工具类内部会转成分)
+            weChatPayUtil.refund(
+                    ordersDB.getNumber(),
+                    ordersDB.getNumber(),
+                    ordersDB.getAmount(),
+                    ordersDB.getAmount());
+            //支付状态修改为 退款
+            orders.setPayStatus(Orders.REFUND);
+        }
+        //5.更新订单
+        orderMapper.update(orders);
     }
 }
