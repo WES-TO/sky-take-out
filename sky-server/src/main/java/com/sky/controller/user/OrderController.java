@@ -6,6 +6,7 @@ import com.sky.result.PageResult;
 import com.sky.result.Result;
 import com.sky.service.OrderService;
 import com.sky.vo.OrderSubmitVO;
+import com.sky.vo.OrderVO;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +46,19 @@ public class OrderController {
         log.info("用户查询订单列表,参数为:{}",ordersPageQueryDTO);
         PageResult pageResult = orderService.pageQuery(ordersPageQueryDTO);
         return Result.success(pageResult);
+    }
+
+    /**
+     * 用户查询订单详情
+     * @param id
+     * @return
+     */
+    @GetMapping("/orderDetail/{id}")
+    @ApiOperation("用户查询订单详情")
+    public Result<OrderVO> detail(@PathVariable Long id){
+        log.info("用户查询订单详情,参数为:{}",id);
+        OrderVO orderVO = orderService.getById(id);
+        return Result.success(orderVO);
     }
 
 }
