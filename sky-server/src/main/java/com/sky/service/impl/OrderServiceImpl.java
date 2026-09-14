@@ -1,7 +1,10 @@
 package com.sky.service.impl;
 
+import com.github.pagehelper.Page;
+import com.github.pagehelper.PageHelper;
 import com.sky.constant.MessageConstant;
 import com.sky.context.BaseContext;
+import com.sky.dto.OrdersPageQueryDTO;
 import com.sky.dto.OrdersSubmitDTO;
 import com.sky.entity.AddressBook;
 import com.sky.entity.OrderDetail;
@@ -15,9 +18,11 @@ import com.sky.mapper.OrderDetailMapper;
 import com.sky.mapper.OrderMapper;
 import com.sky.mapper.ShoppingCartMapper;
 import com.sky.properties.ShopProperties;
+import com.sky.result.PageResult;
 import com.sky.service.BaiduMapService;
 import com.sky.service.OrderService;
 import com.sky.vo.OrderSubmitVO;
+import com.sky.vo.OrderVO;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -145,5 +150,30 @@ public class OrderServiceImpl implements OrderService{
         if(distance > MAX_DISTANCE){
             throw new OrderBusinessException(MessageConstant.ORDER_OUT_OF_RANGE);
         }
+    }
+
+    @Override
+    public PageResult pageQuery(OrdersPageQueryDTO ordersPageQueryDTO) {
+        //1.获取当前用户id,并设置到订单查询参数中
+        Long userId = BaseContext.getCurrentId();
+        ordersPageQueryDTO.setUserId(userId);
+
+        //2.开始分页查询
+        PageHelper.startPage(ordersPageQueryDTO.getPage(),ordersPageQueryDTO.getPageSize());
+
+        //3.分页查询订单基本信息
+        Page<OrderVO> page = orderMapper.pageQuery(ordersPageQueryDTO);
+
+        List<OrderVO> orderVOList = page.getResult();
+
+        //4.为每一条订单查询其订单明细
+        if(orderVOList == null || !orderVOList.isEmpty()){
+            for (OrderVO orderVO : orderVOList) {
+                List<OrderDetail> orderDetailList = orderDetailMapper.getByOrderId(orderVO.getId());
+                orderVO.setOrderDetailList(orderDetailList);
+            }
+        }
+        //5.封装VO返回结果
+        return new PageResult(page.getTotal(),orderVOList);
     }
 }
