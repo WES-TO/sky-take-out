@@ -8,13 +8,18 @@ import com.sky.entity.OrderDetail;
 import com.sky.entity.Orders;
 import com.sky.entity.ShoppingCart;
 import com.sky.exception.AddressBookBusinessException;
+import com.sky.exception.OrderBusinessException;
 import com.sky.exception.ShoppingCartBusinessException;
 import com.sky.mapper.AddressBookMapper;
 import com.sky.mapper.OrderDetailMapper;
 import com.sky.mapper.OrderMapper;
 import com.sky.mapper.ShoppingCartMapper;
+import com.sky.properties.ShopProperties;
+import com.sky.service.BaiduMapService;
 import com.sky.service.OrderService;
 import com.sky.vo.OrderSubmitVO;
+import lombok.SneakyThrows;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -25,6 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Service
+@Slf4j
 public class OrderServiceImpl implements OrderService{
 
     @Autowired
@@ -38,6 +44,14 @@ public class OrderServiceImpl implements OrderService{
 
     @Autowired
     private ShoppingCartMapper shoppingCartMapper;
+
+    @Autowired
+    private BaiduMapService baiduMapService;
+
+    @Autowired
+    private ShopProperties shopProperties;
+
+    private final double MAX_DISTANCE = 5000; // 5公里
 
     /**
      * 用户下单
@@ -53,6 +67,9 @@ public class OrderServiceImpl implements OrderService{
         if(addressBook == null){
             throw new AddressBookBusinessException(MessageConstant.ADDRESS_BOOK_IS_NULL);
         }
+
+        //判断收货地址是否超出配送范围
+        checkDeliveryRange(addressBook);
 
         //查询当前用户的购物车数据
         Long userId = BaseContext.getCurrentId();
@@ -102,5 +119,31 @@ public class OrderServiceImpl implements OrderService{
 
 
         return ordersSubmitVO;
+    }
+
+    /**
+     * 检查收货地址是否超出配送范围
+     * @param addressBook
+     */
+    private void checkDeliveryRange(AddressBook addressBook) {
+        // 拼接用户收货地址：省 + 市 + 区 + 详细地址
+        String userAddress = addressBook.getProvinceName()
+                + addressBook.getCityName()
+                + addressBook.getDistrictName()
+                + addressBook.getDetail();
+
+        //门店地址从配置文件中获取
+        String shopAddress = shopProperties.getAddress();
+
+        //调用百度地图服务计算距离
+        double distance = baiduMapService.getDrivingDistance(userAddress, shopAddress);
+
+        log.info("用户收货地址：{}，门店地址：{}，距离：{}米", userAddress, shopAddress, distance);
+
+
+        //判断距离是否超出配送范围
+        if(distance > MAX_DISTANCE){
+            throw new OrderBusinessException(MessageConstant.ORDER_OUT_OF_RANGE);
+        }
     }
 }

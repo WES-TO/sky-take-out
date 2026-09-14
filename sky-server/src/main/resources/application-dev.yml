@@ -18,3 +18,7 @@ sky:
   wechat:
     appid: wx1d30f2d5944452b3
     secret: 0ff4af5c5918501081a7d163d8248901
+  shop:
+    address: 郑州市新郑市学院路
+  baidu:
+    ak: fVussCMPjV15DEd7RRewGesJZhxzp11J
