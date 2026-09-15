@@ -276,4 +276,36 @@ public class OrderServiceImpl implements OrderService{
         //4.批量插入购物车数据
         shoppingCartMapper.insertBatch(shoppingCartList);
     }
+
+    /**
+     * 订单搜索(管理端)
+     * @param ordersPageQueryDTO
+     * @return
+     */
+    @Override
+    public PageResult conditionSearch(OrdersPageQueryDTO ordersPageQueryDTO) {
+        //1.开始分页查询
+        PageHelper.startPage(ordersPageQueryDTO.getPage(),ordersPageQueryDTO.getPageSize());
+
+        //2.分页查询订单基本信息
+        Page<OrderVO> page = orderMapper.pageQuery(ordersPageQueryDTO);
+
+        List<OrderVO> orderVOList = page.getResult();
+
+        //3.为每一条订单查询其订单明细
+        if(orderVOList == null || !orderVOList.isEmpty()){
+            for (OrderVO orderVO : orderVOList) {
+                List<OrderDetail> orderDetailList = orderDetailMapper.getByOrderId(orderVO.getId());
+                orderVO.setOrderDetailList(orderDetailList);
+
+                String orderDishes = orderDetailList.stream().map(od -> od.getName() + "*" + od.getNumber() + ";")
+                        .collect(Collectors.joining());
+                orderVO.setOrderDishes(orderDishes);
+            }
+        }
+
+        //4.封装VO返回结果
+
+        return new PageResult(page.getTotal(),orderVOList);
+    }
 }
