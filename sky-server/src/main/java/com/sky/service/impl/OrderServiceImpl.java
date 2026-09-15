@@ -34,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -245,5 +246,34 @@ public class OrderServiceImpl implements OrderService{
         }
         //5.更新订单
         orderMapper.update(orders);
+    }
+
+    /**
+     * 再来一单
+     * @param id
+     */
+    @Override
+    @Transactional
+    public void repetition(Long id) {
+        //1.查询当前用户id
+        Long userId = BaseContext.getCurrentId();
+
+        //2.根据id查询原订单的订单明细
+        List<OrderDetail> orderDetailList = orderDetailMapper.getByOrderId(id);
+        if(orderDetailList == null || orderDetailList.isEmpty()){
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+
+        //3.将订单明细对象转化为购物车对象
+        List<ShoppingCart> shoppingCartList = orderDetailList.stream().map(orderDetail -> {
+            ShoppingCart shoppingCart = new ShoppingCart();
+            BeanUtils.copyProperties(orderDetail,shoppingCart);
+            shoppingCart.setUserId(userId);
+            shoppingCart.setCreateTime(LocalDateTime.now());
+            return shoppingCart;
+        }).collect(Collectors.toList());
+
+        //4.批量插入购物车数据
+        shoppingCartMapper.insertBatch(shoppingCartList);
     }
 }
