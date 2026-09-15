@@ -177,7 +177,7 @@ public class OrderServiceImpl implements OrderService{
         List<OrderVO> orderVOList = page.getResult();
 
         //4.为每一条订单查询其订单明细
-        if(orderVOList == null || !orderVOList.isEmpty()){
+        if(orderVOList != null && !orderVOList.isEmpty()){
             for (OrderVO orderVO : orderVOList) {
                 List<OrderDetail> orderDetailList = orderDetailMapper.getByOrderId(orderVO.getId());
                 orderVO.setOrderDetailList(orderDetailList);
@@ -196,6 +196,9 @@ public class OrderServiceImpl implements OrderService{
     public OrderVO getById(Long id) {
         //1.根据id查询订单主表信息
         Orders orders = orderMapper.getById(id);
+        if(orders == null){
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
 
         //2.查询该订单对应的菜品/套餐明细
         List<OrderDetail> orderDetailList = orderDetailMapper.getByOrderId(id);
@@ -268,7 +271,7 @@ public class OrderServiceImpl implements OrderService{
         //3.将订单明细对象转化为购物车对象
         List<ShoppingCart> shoppingCartList = orderDetailList.stream().map(orderDetail -> {
             ShoppingCart shoppingCart = new ShoppingCart();
-            BeanUtils.copyProperties(orderDetail,shoppingCart);
+            BeanUtils.copyProperties(orderDetail,shoppingCart,"id");
             shoppingCart.setUserId(userId);
             shoppingCart.setCreateTime(LocalDateTime.now());
             return shoppingCart;
@@ -294,7 +297,7 @@ public class OrderServiceImpl implements OrderService{
         List<OrderVO> orderVOList = page.getResult();
 
         //3.为每一条订单查询其订单明细
-        if(orderVOList == null || !orderVOList.isEmpty()){
+        if(orderVOList != null && !orderVOList.isEmpty()){
             for (OrderVO orderVO : orderVOList) {
                 List<OrderDetail> orderDetailList = orderDetailMapper.getByOrderId(orderVO.getId());
                 orderVO.setOrderDetailList(orderDetailList);
