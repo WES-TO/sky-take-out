@@ -76,4 +76,10 @@ public interface OrderService {
      * @param id
      */
     void delivery(Long id);
+
+    /**
+     * 完成订单(管理端)
+     * @param id
+     */
+    void complete(Long id);
 }
