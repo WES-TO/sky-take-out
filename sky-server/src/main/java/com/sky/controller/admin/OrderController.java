@@ -1,5 +1,6 @@
 package com.sky.controller.admin;
 
+import com.sky.dto.OrdersCancelDTO;
 import com.sky.dto.OrdersConfirmDTO;
 import com.sky.dto.OrdersPageQueryDTO;
 import com.sky.dto.OrdersRejectionDTO;
@@ -54,7 +55,7 @@ public class OrderController {
      */
     @GetMapping("/detail/{id}")
     @ApiOperation("查询订单详情")
-    public Result<OrderVO> detail(@PathVariable("id") Long id) {
+    public Result<OrderVO> detail(@PathVariable Long id) {
         log.info("查询订单详情:{}", id);
         OrderVO orderVO = orderService.getById(id);
         return Result.success(orderVO);
@@ -83,6 +84,32 @@ public class OrderController {
     public Result rejection(@RequestBody OrdersRejectionDTO ordersRejectionDTO) throws Exception {
         log.info("拒单:{}", ordersRejectionDTO);
         orderService.rejection(ordersRejectionDTO);
+        return Result.success();
+    }
+
+    /**
+     * 取消订单(管理端)
+     * @param ordersCancelDTO
+     * @return
+     */
+    @PutMapping("/cancel")
+    @ApiOperation("取消订单")
+    public Result adminCancel(@RequestBody OrdersCancelDTO ordersCancelDTO) throws Exception {
+        log.info("取消订单:{}", ordersCancelDTO);
+        orderService.adminCancel(ordersCancelDTO);
+        return Result.success();
+    }
+
+    /**
+     * 配送订单(管理端)
+     * @param id
+     * @return
+     */
+    @PutMapping("/delivery/{id}")
+    @ApiOperation("配送订单")
+    public Result delivery(@PathVariable Long id){
+        log.info("配送订单:{}", id);
+        orderService.delivery(id);
         return Result.success();
     }
 }

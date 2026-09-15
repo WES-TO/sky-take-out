@@ -4,10 +4,7 @@ import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import com.sky.constant.MessageConstant;
 import com.sky.context.BaseContext;
-import com.sky.dto.OrdersPageQueryDTO;
-import com.sky.dto.OrdersRejectionDTO;
-import com.sky.dto.OrdersSubmitDTO;
-import com.sky.dto.OrdersConfirmDTO;
+import com.sky.dto.*;
 import com.sky.entity.AddressBook;
 import com.sky.entity.OrderDetail;
 import com.sky.entity.Orders;
@@ -402,6 +399,74 @@ public class OrderServiceImpl implements OrderService{
         if(paid){
             orders.setStatus(Orders.PAID); //支付状态改为退款
         }
+
+        orderMapper.update(orders);
+    }
+
+    /**
+     * 取消订单(管理端)
+     * @param ordersCancelDTO
+     */
+    @Override
+    public void adminCancel(OrdersCancelDTO ordersCancelDTO) throws Exception {
+        //1.根据id查询订单
+        Orders ordersDB = orderMapper.getById(ordersCancelDTO.getId());
+
+        if(ordersDB == null){
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+
+        //2.已完成、已取消的订单不能再取消
+        if(!Orders.TO_BE_CONFIRMED.equals(ordersDB.getStatus())) {
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
+
+        //3.订单已经支付,需要退款
+        boolean paid = Orders.PAID.equals(ordersDB.getStatus());
+        if(paid){
+            weChatPayUtil.refund(
+                    ordersDB.getNumber(), //商户订单号
+                    ordersDB.getNumber(), //商户退款单号
+                    ordersDB.getAmount(), //退款金额
+                    ordersDB.getAmount()  //原订单金额
+            );
+        }
+
+        //4.更新订单状态,取消原因,取消时间
+        Orders orders = new Orders();
+        orders.setId(ordersCancelDTO.getId());
+        orders.setStatus(Orders.CANCELLED); //已取消
+        orders.setCancelReason(ordersCancelDTO.getCancelReason());
+
+        orders.setCancelTime(LocalDateTime.now());
+
+        if(paid){
+            orders.setStatus(Orders.REFUND); //支付状态改为退款
+        }
+
+        orderMapper.update(orders);
+    }
+
+    /**
+     * 配送订单(管理端)
+     * @param id
+     */
+    @Override
+    public void delivery(Long id) {
+        //1.根据id查询订单
+        Orders ordersDB = orderMapper.getById(id);
+        if(ordersDB == null){
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+        if(!Orders.CONFIRMED.equals(ordersDB.getStatus())){
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
+
+        //2.更新订单状态为配送配送中
+        Orders orders = new Orders();
+        orders.setId(ordersDB.getId());
+        orders.setStatus(Orders.DELIVERY_IN_PROGRESS);
+
 
         orderMapper.update(orders);
     }
