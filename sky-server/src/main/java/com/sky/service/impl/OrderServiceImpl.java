@@ -22,6 +22,7 @@ import com.sky.result.PageResult;
 import com.sky.service.BaiduMapService;
 import com.sky.service.OrderService;
 import com.sky.utils.WeChatPayUtil;
+import com.sky.vo.OrderStatisticsVO;
 import com.sky.vo.OrderSubmitVO;
 import com.sky.vo.OrderVO;
 import lombok.SneakyThrows;
@@ -307,5 +308,27 @@ public class OrderServiceImpl implements OrderService{
         //4.封装VO返回结果
 
         return new PageResult(page.getTotal(),orderVOList);
+    }
+
+    /**
+     * 各个状态订单数量统计(管理端)
+     * @return
+     */
+    @Override
+    public OrderStatisticsVO statistics() {
+        //1.根据状态分别查询订单数量
+        Integer toBeConfirmed = orderMapper.countStatus(Orders.TO_BE_CONFIRMED); //待接单
+        Integer confirmed = orderMapper.countStatus(Orders.CONFIRMED); //待派送
+        Integer deliveryInProgress = orderMapper.countStatus(Orders.DELIVERY_IN_PROGRESS); //派送中
+
+        //2.封装VO返回结果
+        OrderStatisticsVO orderStatisticsVO = new OrderStatisticsVO();
+
+        orderStatisticsVO.setToBeConfirmed(toBeConfirmed);
+        orderStatisticsVO.setConfirmed(confirmed);
+        orderStatisticsVO.setDeliveryInProgress(deliveryInProgress);
+
+
+        return orderStatisticsVO;
     }
 }
