@@ -6,6 +6,7 @@ import com.sky.constant.MessageConstant;
 import com.sky.context.BaseContext;
 import com.sky.dto.OrdersPageQueryDTO;
 import com.sky.dto.OrdersSubmitDTO;
+import com.sky.dto.OrdersConfirmDTO;
 import com.sky.entity.AddressBook;
 import com.sky.entity.OrderDetail;
 import com.sky.entity.Orders;
@@ -333,5 +334,30 @@ public class OrderServiceImpl implements OrderService{
 
 
         return orderStatisticsVO;
+    }
+
+    /**
+     * 接单(管理端)
+     * @param ordersConfirmDTO
+     */
+    @Override
+    public void confirm(OrdersConfirmDTO ordersConfirmDTO) {
+        //1.校检订单是否存在而且状态为待接单状态
+        Orders ordersDB = orderMapper.getById(ordersConfirmDTO.getId());
+        if(ordersDB == null){
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+        if(!Orders.TO_BE_CONFIRMED.equals(ordersDB.getStatus())){
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
+
+
+        //2.更新订单状态为已接单
+        Orders orders = Orders.builder()
+                .id(ordersConfirmDTO.getId())
+                .status(Orders.CONFIRMED) //已接单
+                .build();
+
+        orderMapper.update(orders);
     }
 }
