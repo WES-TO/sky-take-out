@@ -5,6 +5,7 @@ import com.github.pagehelper.PageHelper;
 import com.sky.constant.MessageConstant;
 import com.sky.context.BaseContext;
 import com.sky.dto.OrdersPageQueryDTO;
+import com.sky.dto.OrdersRejectionDTO;
 import com.sky.dto.OrdersSubmitDTO;
 import com.sky.dto.OrdersConfirmDTO;
 import com.sky.entity.AddressBook;
@@ -357,6 +358,50 @@ public class OrderServiceImpl implements OrderService{
                 .id(ordersConfirmDTO.getId())
                 .status(Orders.CONFIRMED) //已接单
                 .build();
+
+        orderMapper.update(orders);
+    }
+
+    /**
+     * 拒单(管理端)
+     * @param ordersRejectionDTO
+     */
+    @Override
+    public void rejection(OrdersRejectionDTO ordersRejectionDTO) throws Exception {
+        //1.根据id查询订单
+        Orders ordersDB = orderMapper.getById(ordersRejectionDTO.getId());
+
+        //2.订单必须存在而且状态为待接单(2)状态
+        if(ordersDB == null){
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+        if(!Orders.TO_BE_CONFIRMED.equals(ordersDB.getStatus())) {
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
+
+        //3.订单已经支付,需要退款
+        boolean paid = Orders.PAID.equals(ordersDB.getStatus());
+
+        if(paid){
+            //调用微信退款接口
+            weChatPayUtil.refund(
+                    ordersDB.getNumber(), //商户订单号
+                    ordersDB.getNumber(), //商户退款单号
+                    ordersDB.getAmount(), //退款金额
+                    ordersDB.getAmount()  //原订单金额
+            );
+        }
+
+        //4.更新订单状态,拒单原因,取消时间
+        Orders orders = new Orders();
+        orders.setId(ordersRejectionDTO.getId());
+        orders.setStatus(Orders.CANCELLED); //已取消
+        orders.setRejectionReason(ordersRejectionDTO.getRejectionReason());
+        orders.setCancelTime(LocalDateTime.now());
+
+        if(paid){
+            orders.setStatus(Orders.PAID); //支付状态改为退款
+        }
 
         orderMapper.update(orders);
     }
