@@ -53,7 +53,7 @@ public class OrderController {
      * @param id
      * @return
      */
-    @GetMapping("/detail/{id}")
+    @GetMapping("/details/{id}")
     @ApiOperation("查询订单详情")
     public Result<OrderVO> detail(@PathVariable Long id) {
         log.info("查询订单详情:{}", id);

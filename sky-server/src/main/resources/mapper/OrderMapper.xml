@@ -60,6 +60,7 @@
             <if test="deliveryTime != null">delivery_time = #{deliveryTime},</if>
             <if test="status != null">status = #{status},</if>
             <if test="payStatus != null">pay_status = #{payStatus},</if>
+            <if test="payMethod != null">pay_method = #{payMethod},</if>
         </set>
         <where>
             id = #{id}

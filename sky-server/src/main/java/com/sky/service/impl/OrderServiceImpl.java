@@ -494,4 +494,42 @@ public class OrderServiceImpl implements OrderService{
 
         orderMapper.update(orders);
     }
+
+    /**
+     * 订单支付(本地调试:点击支付直接支付成功,订单状态 1待付款 -> 2待接单)
+     * @param ordersPaymentDTO
+     */
+    @Override
+    public void paymentSuccess(OrdersPaymentDTO ordersPaymentDTO) {
+        //1.查询订单(优先用订单id;前端下单后带的 orderNumber 是收货手机号,可能重复,所以兜底查询取最新一笔)
+        Orders ordersDB = null;
+        if (ordersPaymentDTO.getId() != null) {
+            ordersDB = orderMapper.getById(ordersPaymentDTO.getId());
+        } else if (ordersPaymentDTO.getOrderNumber() != null) {
+            ordersDB = orderMapper.getByNumber(ordersPaymentDTO.getOrderNumber());
+        }
+
+        //2.校验订单是否存在
+        if (ordersDB == null) {
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+
+        //3.已支付/已退款的订单不重复处理,直接返回成功
+        if (!Orders.UN_PAID.equals(ordersDB.getPayStatus())) {
+            log.info("订单{}无需重复支付,当前支付状态:{}", ordersDB.getNumber(), ordersDB.getPayStatus());
+            return;
+        }
+
+        //4.直接置为支付成功
+        Orders orders = new Orders();
+        orders.setId(ordersDB.getId());
+        orders.setStatus(Orders.TO_BE_CONFIRMED);   //待接单
+        orders.setPayStatus(Orders.PAID);           //已支付
+        orders.setPayMethod(ordersPaymentDTO.getPayMethod() == null ? 1 : ordersPaymentDTO.getPayMethod());
+        orders.setCheckoutTime(LocalDateTime.now()); //结账时间
+
+        orderMapper.update(orders);
+
+        log.info("订单{}模拟支付成功,状态更新为待接单", ordersDB.getNumber());
+    }
 }

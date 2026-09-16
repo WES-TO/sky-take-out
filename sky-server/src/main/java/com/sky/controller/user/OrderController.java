@@ -1,6 +1,7 @@
 package com.sky.controller.user;
 
 import com.sky.dto.OrdersPageQueryDTO;
+import com.sky.dto.OrdersPaymentDTO;
 import com.sky.dto.OrdersSubmitDTO;
 import com.sky.result.PageResult;
 import com.sky.result.Result;
@@ -84,6 +85,20 @@ public class OrderController {
     public Result repetition(@PathVariable("id") Long id){
         log.info("再来一单: {}",id);
         orderService.repetition(id);
+        return Result.success();
+    }
+
+    /**
+     * 订单支付
+     * 本地调试用:不调起微信支付,点击支付直接置为支付成功(订单状态 1待付款 -> 2待接单)
+     * @param ordersPaymentDTO
+     * @return
+     */
+    @PutMapping("/payment")
+    @ApiOperation("订单支付")
+    public Result payment(@RequestBody OrdersPaymentDTO ordersPaymentDTO) {
+        log.info("订单支付:{}", ordersPaymentDTO);
+        orderService.paymentSuccess(ordersPaymentDTO);
         return Result.success();
     }
 

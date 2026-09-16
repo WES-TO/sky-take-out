@@ -82,4 +82,10 @@ public interface OrderService {
      * @param id
      */
     void complete(Long id);
+
+    /**
+     * 订单支付(本地调试:点击支付直接支付成功,订单状态 1待付款 -> 2待接单)
+     * @param ordersPaymentDTO
+     */
+    void paymentSuccess(OrdersPaymentDTO ordersPaymentDTO);
 }
