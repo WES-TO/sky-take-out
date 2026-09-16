@@ -1,6 +1,7 @@
 package com.sky.utils;
 
 import com.alibaba.fastjson.JSONObject;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.http.NameValuePair;
 import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.entity.UrlEncodedFormEntity;
@@ -23,6 +24,7 @@ import java.util.Map;
 /**
  * Http工具类
  */
+@Slf4j
 public class HttpClientUtil {
 
     static final  int TIMEOUT_MSEC = 5 * 1000;
@@ -60,13 +62,17 @@ public class HttpClientUtil {
                 result = EntityUtils.toString(response.getEntity(),"UTF-8");
             }
         }catch (Exception e){
-            e.printStackTrace();
+            //execute()失败时response仍为null,必须打印真实异常,否则真正的失败原因会被finally里
+            //"response.close()"引发的NullPointerException掩盖
+            log.error("发送GET请求失败, url={}", url, e);
         }finally {
             try {
-                response.close();
+                if(response != null){
+                    response.close();
+                }
                 httpClient.close();
             } catch (IOException e) {
-                e.printStackTrace();
+                log.error("关闭GET请求资源失败, url={}", url, e);
             }
         }
 
@@ -111,9 +117,12 @@ public class HttpClientUtil {
             throw e;
         } finally {
             try {
-                response.close();
+                if (response != null) {
+                    response.close();
+                }
+                httpClient.close();
             } catch (IOException e) {
-                e.printStackTrace();
+                log.error("关闭POST请求资源失败, url={}", url, e);
             }
         }
 
@@ -161,9 +170,12 @@ public class HttpClientUtil {
             throw e;
         } finally {
             try {
-                response.close();
+                if (response != null) {
+                    response.close();
+                }
+                httpClient.close();
             } catch (IOException e) {
-                e.printStackTrace();
+                log.error("关闭POST请求资源失败, url={}", url, e);
             }
         }
 

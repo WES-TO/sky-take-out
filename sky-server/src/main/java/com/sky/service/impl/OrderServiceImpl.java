@@ -548,4 +548,30 @@ public class OrderServiceImpl implements OrderService{
         webSocketServer.sendToAllClient(JSON.toJSONString(map));
         log.info("已推送来单提醒: {}", JSON.toJSONString(map));
     }
+
+    /**
+     * 客户催单
+     * @param id
+     */
+    @Override
+    public void reminder(Long id) {
+        //1.根据id查询订单
+        Orders ordersDB = orderMapper.getById(id);
+
+        //2.校验订单是否存在
+        if(ordersDB == null){
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+        if(!Orders.TO_BE_CONFIRMED.equals(ordersDB.getStatus())){
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
+
+        Map map = new HashMap<>();
+        map.put("type", 2);     //1表示来单提醒 2表示客户催单
+        map.put("orderId",id);
+        map.put("content", "订单号:" + ordersDB.getNumber());
+
+        //3.通过WebSocket向商家端推送"客户催单"
+        webSocketServer.sendToAllClient(JSON.toJSONString(map));
+    }
 }

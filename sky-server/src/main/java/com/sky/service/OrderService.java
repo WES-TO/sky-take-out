@@ -88,4 +88,10 @@ public interface OrderService {
      * @param ordersPaymentDTO
      */
     void paymentSuccess(OrdersPaymentDTO ordersPaymentDTO);
+
+    /**
+     * 客户催单
+     * @param id
+     */
+    void reminder(Long id);
 }

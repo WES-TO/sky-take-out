@@ -102,5 +102,17 @@ public class OrderController {
         return Result.success();
     }
 
+    /**
+     * 订单提醒
+     * @param id
+     * @return
+     */
+    @GetMapping("/reminder/{id}")
+    @ApiOperation("订单提醒")
+    public Result reminder(@PathVariable("id") Long id){
+        log.info("订单催单: {}",id);
+        orderService.reminder(id);
+        return Result.success();
+    }
 
 }
