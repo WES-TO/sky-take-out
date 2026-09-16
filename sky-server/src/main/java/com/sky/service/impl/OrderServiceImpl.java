@@ -1,5 +1,6 @@
 package com.sky.service.impl;
 
+import com.alibaba.fastjson.JSON;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import com.sky.constant.MessageConstant;
@@ -24,6 +25,7 @@ import com.sky.utils.WeChatPayUtil;
 import com.sky.vo.OrderStatisticsVO;
 import com.sky.vo.OrderSubmitVO;
 import com.sky.vo.OrderVO;
+import com.sky.websocket.WebSocketServer;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -33,7 +35,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -57,6 +61,9 @@ public class OrderServiceImpl implements OrderService{
 
     @Autowired
     private ShopProperties shopProperties;
+
+    @Autowired
+    private WebSocketServer webSocketServer;
 
     private final double MAX_DISTANCE = 5000; // 5公里
     @Autowired
@@ -531,5 +538,14 @@ public class OrderServiceImpl implements OrderService{
         orderMapper.update(orders);
 
         log.info("订单{}模拟支付成功,状态更新为待接单", ordersDB.getNumber());
+
+        //5.通过WebSocket向商家端推送"来单提醒"
+        //前端(layout/components/Navbar/index.vue)约定:type=1 播放 preview.mp3 并弹出"待接单"通知
+        Map<String, Object> map = new HashMap<>();
+        map.put("type", 1);                                        //1表示来单提醒 2表示客户催单
+        map.put("orderId", ordersDB.getId());
+        map.put("content", "订单号:" + ordersDB.getNumber());
+        webSocketServer.sendToAllClient(JSON.toJSONString(map));
+        log.info("已推送来单提醒: {}", JSON.toJSONString(map));
     }
 }
