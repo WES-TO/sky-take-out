@@ -24,7 +24,7 @@ public class WebSocketServer {
     /**
      * 连接建立成功调用的方法
      */
-    @OnOpen
+    @OnOpen //连接建立的“触发器”
     public void onOpen(Session session, @PathParam("sid") String sid) {
         System.out.println("客户端：" + sid + "建立连接");
         sessionMap.put(sid, session);
@@ -35,14 +35,13 @@ public class WebSocketServer {
      *
      * @param message 客户端发送过来的消息
      */
-    @OnMessage
+    @OnMessage //服务端接收客户端消息的入口，方向是 客户端 → 服务端。
     public void onMessage(String message, @PathParam("sid") String sid) {
         System.out.println("收到来自客户端：" + sid + "的信息:" + message);
     }
 
     /**
      * 连接关闭调用的方法
-     *
      * @param sid
      */
     @OnClose
@@ -53,7 +52,6 @@ public class WebSocketServer {
 
     /**
      * 群发
-     *
      * @param message
      */
     public void sendToAllClient(String message) {
