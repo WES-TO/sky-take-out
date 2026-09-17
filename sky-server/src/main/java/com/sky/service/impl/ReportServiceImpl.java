@@ -2,9 +2,12 @@ package com.sky.service.impl;
 
 import com.sky.entity.Orders;
 import com.sky.mapper.OrderMapper;
+import com.sky.mapper.UserMapper;
 import com.sky.service.OrderService;
 import com.sky.service.ReportService;
+import com.sky.service.UserService;
 import com.sky.vo.TurnoverReportVO;
+import com.sky.vo.UserReportVO;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.util.StringUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +26,8 @@ import java.util.Map;
 public class ReportServiceImpl implements ReportService {
 
     @Autowired
-    private OrderService orderService;
+    private UserMapper userMapper;
+
     @Autowired
     private OrderMapper orderMapper;
 
@@ -73,6 +77,58 @@ public class ReportServiceImpl implements ReportService {
                 .builder()
                 .dateList(StringUtil.join("," , dateList))
                 .turnoverList(StringUtil.join("," , turnoverList))
+                .build();
+    }
+
+    /**
+     * 统计用户数量
+     * @param begin 开始日期
+     * @param end 结束日期
+     * @return 用户统计VO
+     */
+    @Override
+    public UserReportVO getUserStatistics(LocalDate begin, LocalDate end) {
+        // 当前集合用于存放从begin跳end范围内的每天的日期
+        List<LocalDate> dateList = new ArrayList();
+
+        dateList.add(begin);
+
+        while (!begin.isAfter(end)) {
+            begin = begin.plusDays(1);
+            dateList.add(begin);
+        }
+
+        //存放每天的用户总数据
+        List<Integer> totalUserList = new ArrayList<>();
+        //存放每天的新增用户数量数据
+        List<Integer> newUserList = new ArrayList<>();
+
+        for (LocalDate date : dateList) {
+            //查询date日期对应的用户数量数据，用户数量是指:状态为已完成”的订单用户数量合计
+            LocalDateTime beginTime = LocalDateTime.of(date, LocalTime.MIN);
+            LocalDateTime endTime = LocalDateTime.of(date, LocalTime.MAX);
+
+            Map map = new HashMap();
+
+            map.put("end", endTime);
+            //总用户数量
+            Integer totalUser = userMapper.countByMap(map);
+
+            map.put("begin", beginTime);
+            //新增用户数量
+            Integer newUser = userMapper.countByMap(map);
+
+
+            totalUserList.add(totalUser);
+            newUserList.add(newUser);
+
+        }
+
+        return UserReportVO
+                .builder()
+                .dateList(StringUtil.join("," , dateList))
+                .totalUserList(StringUtil.join("," , totalUserList))
+                .newUserList(StringUtil.join("," , newUserList))
                 .build();
     }
 }
