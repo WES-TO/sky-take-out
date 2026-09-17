@@ -1,16 +1,16 @@
 package com.sky.service.impl;
 
+import com.sky.dto.GoodsSalesDTO;
 import com.sky.entity.Orders;
 import com.sky.mapper.OrderMapper;
 import com.sky.mapper.UserMapper;
-import com.sky.service.OrderService;
 import com.sky.service.ReportService;
-import com.sky.service.UserService;
 import com.sky.vo.OrderReportVO;
+import com.sky.vo.SalesTop10ReportVO;
 import com.sky.vo.TurnoverReportVO;
 import com.sky.vo.UserReportVO;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.poi.util.StringUtil;
+import org.apache.commons.lang.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -77,8 +78,8 @@ public class ReportServiceImpl implements ReportService {
         //封装返回结果
         return TurnoverReportVO
                 .builder()
-                .dateList(StringUtil.join(",", dateList))
-                .turnoverList(StringUtil.join(",", turnoverList))
+                .dateList(StringUtils.join(dateList, ","))
+                .turnoverList(StringUtils.join(turnoverList, ","))
                 .build();
     }
 
@@ -129,9 +130,9 @@ public class ReportServiceImpl implements ReportService {
 
         return UserReportVO
                 .builder()
-                .dateList(StringUtil.join(",", dateList))
-                .totalUserList(StringUtil.join(",", totalUserList))
-                .newUserList(StringUtil.join(",", newUserList))
+                .dateList(StringUtils.join(dateList, ","))
+                .totalUserList(StringUtils.join(totalUserList, ","))
+                .newUserList(StringUtils.join(newUserList, ","))
                 .build();
     }
 
@@ -184,9 +185,9 @@ public class ReportServiceImpl implements ReportService {
 
         return OrderReportVO
                 .builder()
-                .dateList(StringUtil.join(",", dateList))
-                .orderCountList(StringUtil.join(",", orderCountList))
-                .validOrderCountList(StringUtil.join(",", validOrderCountList))
+                .dateList(StringUtils.join(dateList, ","))
+                .orderCountList(StringUtils.join(orderCountList, ","))
+                .validOrderCountList(StringUtils.join(validOrderCountList, ","))
                 .totalOrderCount(totalOrderCount)
                 .validOrderCount(validOrderCount)
                 .orderCompletionRate(orderCompletionRate)
@@ -208,5 +209,31 @@ public class ReportServiceImpl implements ReportService {
         map.put("status", status);
 
         return  orderMapper.countByMap(map);
+    }
+
+    /**
+     * 统计Top10菜品销量
+     * @param begin 开始日期
+     * @param end 结束日期
+     * @return Top10菜品销量统计VO
+     */
+    @Override
+    public SalesTop10ReportVO getTop10Sales(LocalDate begin, LocalDate end) {
+        LocalDateTime beginTime = LocalDateTime.of(begin, LocalTime.MIN);
+        LocalDateTime endTime = LocalDateTime.of(end, LocalTime.MAX);
+
+        List<GoodsSalesDTO> top10Sales = orderMapper.getTop10Sales(beginTime, endTime);
+        List<String> names = top10Sales.stream().map(GoodsSalesDTO::getName).collect(Collectors.toList());
+        String nameStr = StringUtils.join(names, ",");
+
+        List<Integer> numbers = top10Sales.stream().map(GoodsSalesDTO::getNumber).collect(Collectors.toList());
+        String numberStr = StringUtils.join(numbers, ",");
+
+        //返回Top10菜品销量统计VO
+        return SalesTop10ReportVO
+                .builder()
+                .nameList(nameStr)
+                .numberList(numberStr)
+                .build();
     }
 }

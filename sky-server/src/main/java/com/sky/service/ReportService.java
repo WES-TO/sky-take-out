@@ -1,6 +1,7 @@
 package com.sky.service;
 
 import com.sky.vo.OrderReportVO;
+import com.sky.vo.SalesTop10ReportVO;
 import com.sky.vo.TurnoverReportVO;
 import com.sky.vo.UserReportVO;
 
@@ -31,4 +32,12 @@ public interface ReportService {
      * @return 订单统计VO
      */
     OrderReportVO getOrderStatistics(LocalDate begin, LocalDate end);
+
+    /**
+     * 统计Top10菜品销量
+     * @param begin 开始日期
+     * @param end 结束日期
+     * @return Top10菜品销量统计VO
+     */
+    SalesTop10ReportVO getTop10Sales(LocalDate begin, LocalDate end);
 }
