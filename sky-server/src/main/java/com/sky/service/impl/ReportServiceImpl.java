@@ -42,15 +42,13 @@ public class ReportServiceImpl implements ReportService {
      */
     @Override
     public TurnoverReportVO getTurnoverStatistics(LocalDate begin, LocalDate end) {
-        // 当前集合用于存放从begin跳end范围内的每天的日期
+        // 当前集合用于存放从begin到end范围内的每天的日期
         List<LocalDate> dateList = new ArrayList();
 
-        dateList.add(begin);
-        // 每次增加1天每次增加1天，直到end
-        while (!begin.equals(end)) {
-            //日期计算，每次增加1天
-            begin = begin.plusDays(1);
+        // 先放入当天日期再向后推一天,保证日期集合为[begin, end];begin>end时集合为空,不会死循环
+        while (!begin.isAfter(end)) {
             dateList.add(begin);
+            begin = begin.plusDays(1);
         }
 
         //存放每天的营业额数据
@@ -95,11 +93,10 @@ public class ReportServiceImpl implements ReportService {
         // 当前集合用于存放从begin跳end范围内的每天的日期
         List<LocalDate> dateList = new ArrayList();
 
-        dateList.add(begin);
-
+        //先放入当天的日期再向后推一天,保证日期集合为[begin, end],不会多出end之后的一天
         while (!begin.isAfter(end)) {
-            begin = begin.plusDays(1);
             dateList.add(begin);
+            begin = begin.plusDays(1);
         }
 
         //存放每天的用户总数据
@@ -146,10 +143,10 @@ public class ReportServiceImpl implements ReportService {
     @Override
     public OrderReportVO getOrderStatistics(LocalDate begin, LocalDate end) {
         List<LocalDate> dateList = new ArrayList();
-        dateList.add(begin);
+        //先放入当天的日期再向后推一天,保证日期集合为[begin, end],不会多出end之后的一天
         while (!begin.isAfter(end)) {
-            begin = begin.plusDays(1);
             dateList.add(begin);
+            begin = begin.plusDays(1);
         }
 
         //存放每天的订单数量数据
@@ -171,11 +168,11 @@ public class ReportServiceImpl implements ReportService {
         }
 
         //计算时间范围内的订单总数
-        Integer totalOrderCount = orderCountList.stream().reduce(Integer::sum).get();
-        //reduce方法用于对流中的元素进行累加操作,get方法用于获取累加结果
+        //reduce方法用于对流中的元素进行累加操作,orElse(0)用于兜底:日期集合为空(begin>end)时直接返回0
+        Integer totalOrderCount = orderCountList.stream().reduce(Integer::sum).orElse(0);
 
         //计算时间范围内的有效订单数
-        Integer validOrderCount = validOrderCountList.stream().reduce(Integer::sum).get();
+        Integer validOrderCount = validOrderCountList.stream().reduce(Integer::sum).orElse(0);
 
         Double orderCompletionRate = 0.0;
 

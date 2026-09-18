@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 @Service
@@ -104,7 +105,8 @@ public class OrderServiceImpl implements OrderService{
         orders.setOrderTime(LocalDateTime.now());
         orders.setPayStatus(Orders.UN_PAID);
         orders.setStatus(Orders.PENDING_PAYMENT);
-        orders.setNumber(addressBook.getPhone());
+        //订单号:时间戳+4位随机数,保证唯一(原来直接用收货手机号,同一手机号多次下单订单号会重复)
+        orders.setNumber(System.currentTimeMillis() + String.format("%04d", ThreadLocalRandom.current().nextInt(10000)));
         orders.setConsignee(addressBook.getConsignee());
         orders.setUserId(userId);
 
@@ -508,7 +510,7 @@ public class OrderServiceImpl implements OrderService{
      */
     @Override
     public void paymentSuccess(OrdersPaymentDTO ordersPaymentDTO) {
-        //1.查询订单(优先用订单id;前端下单后带的 orderNumber 是收货手机号,可能重复,所以兜底查询取最新一笔)
+        //1.查询订单(优先用订单id;前端未传id时按订单号兜底查询)
         Orders ordersDB = null;
         if (ordersPaymentDTO.getId() != null) {
             ordersDB = orderMapper.getById(ordersPaymentDTO.getId());

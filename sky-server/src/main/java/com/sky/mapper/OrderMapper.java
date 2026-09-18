@@ -51,7 +51,7 @@ public interface OrderMapper {
     Integer countStatus(Integer status);
 
     /**
-     * 根据订单号查询订单(同一收货手机号可能有多笔订单,取最新一笔)
+     * 根据订单号查询订单(订单号已保证唯一,order by id desc limit 1 仅作兜底)
      * @param number
      * @return
      */
