@@ -1,3 +1,94 @@
+# 目录
+
+- [A.技术](#a技术)
+  - [1)用户层](#1用户层)
+  - [2)网关层](#2网关层)
+  - [3)应用层](#3应用层)
+  - [4)数据层](#4数据层)
+  - [5)工具](#5工具)
+- [B.项目结构与分层](#b项目结构与分层)
+  - [1)Maven 模块划分](#1maven-模块划分)
+    - [sky-common 包职责](#sky-common-包职责)
+    - [sky-pojo 三类对象](#sky-pojo-三类对象)
+  - [2)分层调用关系](#2分层调用关系)
+  - [3)Web 层关键机制](#3web-层关键机制)
+  - [4)启动与配置](#4启动与配置)
+- [C.业务功能模块说明](#c业务功能模块说明)
+  - [1)模块总览](#1模块总览)
+  - [2)员工管理](#2员工管理)
+  - [3)分类管理](#3分类管理)
+  - [4)菜品管理](#4菜品管理)
+  - [5)套餐管理](#5套餐管理)
+  - [6)店铺营业状态](#6店铺营业状态)
+  - [7)用户端 - 微信登录](#7用户端---微信登录)
+  - [8)购物车与地址簿](#8购物车与地址簿)
+  - [9)用户端 - 订单](#9用户端---订单)
+  - [10)管理端 - 订单管理](#10管理端---订单管理)
+  - [11)数据统计（已开发）](#11数据统计已开发)
+    - [附：导出运营数据报表](#附导出运营数据报表)
+  - [12)工作台（已开发）](#12工作台已开发)
+- [D.接口清单](#d接口清单)
+  - [1)管理端接口（/admin）](#1管理端接口admin)
+    - [员工管理 `/admin/employee`](#员工管理-adminemployee)
+    - [分类管理 `/admin/category`](#分类管理-admincategory)
+    - [菜品管理 `/admin/dish`](#菜品管理-admindish)
+    - [套餐管理 `/admin/setmeal`](#套餐管理-adminsetmeal)
+    - [店铺与通用 `/admin/shop`、`/admin/common`](#店铺与通用-adminshopadmincommon)
+    - [订单管理 `/admin/order`](#订单管理-adminorder)
+    - [数据统计 `/admin/report`（已开发）](#数据统计-adminreport已开发)
+    - [工作台 `/admin/workspace`（已开发）](#工作台-adminworkspace已开发)
+  - [2)用户端接口（/user）](#2用户端接口user)
+    - [登录与店铺 `/user/user`、`/user/shop`](#登录与店铺-useruserusershop)
+    - [浏览 `/user/category`、`/user/dish`、`/user/setmeal`](#浏览-usercategoryuserdishusersetmeal)
+    - [购物车 `/user/shoppingCart`](#购物车-usershoppingcart)
+    - [地址簿 `/user/addressBook`](#地址簿-useraddressbook)
+    - [订单 `/user/order`](#订单-userorder)
+- [E.关键实现细节](#e关键实现细节)
+  - [1)JWT 令牌与登录上下文](#1jwt-令牌与登录上下文)
+  - [2)公共字段自动填充（AOP + 反射）](#2公共字段自动填充aop-反射)
+  - [3)Redis 缓存](#3redis-缓存)
+  - [4)WebSocket 来单提醒与催单](#4websocket-来单提醒与催单)
+  - [5)定时任务（Spring Task）](#5定时任务spring-task)
+  - [6)第三方能力](#6第三方能力)
+  - [7)数据统计的 SQL 写法](#7数据统计的-sql-写法)
+  - [8)事务与并发](#8事务与并发)
+- [F.Redis 详解](#fredis-详解)
+  - [1)在本项目里 Redis 承担什么](#1在本项目里-redis-承担什么)
+  - [2)依赖、连接与配置](#2依赖连接与配置)
+  - [3)RedisConfiguration：为什么必须自定义 RedisTemplate](#3redisconfiguration为什么必须自定义-redistemplate)
+  - [4)三处用法的代码](#4三处用法的代码)
+  - [5)两种缓存写法对比](#5两种缓存写法对比)
+  - [6)缓存相关的问题与现状](#6缓存相关的问题与现状)
+  - [7)Redis 的其他常见用途（本项目未用，供了解）](#7redis-的其他常见用途本项目未用供了解)
+- [G.Nginx 详解](#gnginx-详解)
+  - [1)在本项目里 Nginx 承担什么](#1在本项目里-nginx-承担什么)
+  - [2)配置文件的层级结构](#2配置文件的层级结构)
+  - [3)本项目 nginx.conf 逐段解读](#3本项目-nginxconf-逐段解读)
+  - [4)关键点与常见坑](#4关键点与常见坑)
+  - [5)常用运维命令与请求链路](#5常用运维命令与请求链路)
+- [H.常用注解说明](#h常用注解说明)
+  - [1)Spring / Spring Boot 核心注解](#1spring-spring-boot-核心注解)
+  - [2)Web 层注解](#2web-层注解)
+  - [3)持久层注解（MyBatis）](#3持久层注解mybatis)
+  - [4)Lombok 注解](#4lombok-注解)
+  - [5)AOP 与自定义注解](#5aop-与自定义注解)
+  - [6)任务、WebSocket 与缓存注解](#6任务websocket-与缓存注解)
+  - [7)测试与接口文档注解](#7测试与接口文档注解)
+  - [8)一眼看懂：一个请求经过的注解链](#8一眼看懂一个请求经过的注解链)
+- [I.待办与已知问题](#i待办与已知问题)
+  - [1)尚未开发](#1尚未开发)
+  - [2)已修复的问题（2026-09-18）](#2已修复的问题2026-09-18)
+  - [3)仍待处理](#3仍待处理)
+  - [4)代码规范层面的建议](#4代码规范层面的建议)
+- [J.完结](#j完结)
+  - [后端代码开发完毕](#后端代码开发完毕)
+  - [完成范围](#完成范围)
+  - [技术栈回顾](#技术栈回顾)
+  - [部署链路](#部署链路)
+  - [后续可做（非阻塞项）](#后续可做非阻塞项)
+
+---
+
 # A.技术
 
 ## 1)用户层
@@ -230,7 +321,18 @@ Nginx(http服务器),作用:负载均衡、反向代理、缓存、压缩等
 * 都是"按天"统计，先由 `begin` 逐天 +1 构造日期集合，再逐天查询，最后用 `StringUtils.join(list, ",")` 拼成逗号分隔字符串返回（前端 echarts 直接用），如 `2026-09-01,2026-09-02`。
 * 时间区间统一用 `LocalDateTime.of(date, LocalTime.MIN)` 与 `LocalTime.MAX` 包住一整天。
 * 订单维度统计抽出了私有方法 `getOrderCount(begin, end, status)`，status 传 null 表示不限状态。
-* 汇总值用 `stream().reduce(Integer::sum).get()` 求和；订单完成率 = 有效订单数 / 总订单数，分母为 0 时返回 0.0，避免除零。
+* 汇总值用 `stream().reduce(Integer::sum).orElse(0)` 求和；订单完成率 = 有效订单数 / 总订单数，分母为 0 时返回 0.0，避免除零。
+
+### 附：导出运营数据报表
+
+* 接口 `GET /admin/report/export`，无入参，固定导出**最近 30 天**（`LocalDate.now().minusDays(30)` 到 `minusDays(1)`，不含当天）。
+* 概览数据复用 `WorkspaceService#getBusinessData(begin, end)`，明细数据按天循环写入 30 行。
+* 实现方式（`ReportServiceImpl#exportBusinessData`）：
+    1. 从 classpath 读取模板 `template/运营数据报表模板.xlsx`（`getResourceAsStream`）；
+    2. `new XSSFWorkbook(in)` 基于模板创建 Excel 对象，保留模板的样式与合并单元格；
+    3. 按行列坐标 `sheet.getRow(n).getCell(m).setCellValue(...)` 填值；
+    4. `response.getOutputStream()` 拿到输出流，`excel.write(out)` 把文件直接写回浏览器，最后依次关闭流。
+* 细节：方法返回 `void`，数据直接写进响应体（不是返回 `Result`），所以前端要用 blob 方式下载；后端没有设置 `Content-Disposition`，文件名由前端指定。
 
 ## 12)工作台（已开发）
 
@@ -329,6 +431,7 @@ Nginx(http服务器),作用:负载均衡、反向代理、缓存、压缩等
 | GET | `/userStatistics` | 用户统计（begin、end） |
 | GET | `/ordersStatistics` | 订单统计（begin、end） |
 | GET | `/top10` | Top10 菜品销量统计（begin、end） |
+| GET | `/export` | 导出运营数据报表（Excel，固定统计最近 30 天，无入参） |
 
 ### 工作台 `/admin/workspace`（已开发）
 
@@ -455,6 +558,7 @@ Nginx(http服务器),作用:负载均衡、反向代理、缓存、压缩等
 * **百度地图**：`BaiduMapService` 调用驾车路线规划接口计算用户收货地址与店铺地址的距离，超出配送范围时拒绝下单。
 * **微信登录**：`HttpClientUtil` 调用微信 `jscode2session` 接口，用 code 换取 openid。
 * **微信支付**：`WeChatPayUtil` 已封装，当前 `paymentSuccess` 为本地调试版本（直接置为支付成功），真实支付流程未接入。
+* **POI 报表导出**：`exportBusinessData` 以 `template/运营数据报表模板.xlsx` 为模板创建 `XSSFWorkbook`，往指定单元格填值后直接写进 `HttpServletResponse` 的输出流，实现"点击即下载"。模板方式的好处是表头、样式、合并单元格全在 Excel 里做好，代码只需关心坐标和数据。
 
 ## 7)数据统计的 SQL 写法
 
@@ -899,7 +1003,6 @@ tasklist | findstr nginx  # Windows 查看进程是否在运行
 
 ## 1)尚未开发
 
-* **工作台数据导出（Excel）**：`ReportService` 目前只有 4 个统计方法，没有导出接口；POI 依赖已在 `pom.xml` 引入但尚未使用，前端"导出数据"按钮对应的后端接口待实现。
 * **微信支付真实对接**：`paymentSuccess` 为本地调试版，直接置为支付成功。
 * **报表预览**：统计接口已就绪，前端 echarts 展示部分待联调。
 
@@ -934,6 +1037,15 @@ while (!begin.isAfter(end)) {
 
 * **`DishServicempI`、`ReditsConfiguration` 拼写（已修复）**：用 `git mv` 重命名为 `DishServiceImpl.java`、`RedisConfiguration.java`，类名同步修改（`git status` 显示为 `R` 重命名，git 历史保留）。
 
+* **导出报表的明细数据未按天取值（已修复）**：`ReportServiceImpl#exportBusinessData` 的 30 行明细循环里，查询用的是**外层 30 天区间**的 `beginTime`/`endTime`，导致 30 行明细的数据完全一样（都是这 30 天的汇总值），只有日期列在变，`date` 变量算了却没用上。现已改为在循环内按 `date` 取当天区间再查询：
+
+```java
+LocalDate date = dateBegin.plusDays(i);
+LocalDateTime beginOfDay = LocalDateTime.of(date, LocalTime.MIN);
+LocalDateTime endOfDay   = LocalDateTime.of(date, LocalTime.MAX);
+BusinessDataVO businessData = workspaceService.getBusinessData(beginOfDay, endOfDay);
+```
+
 ## 3)仍待处理
 
 * **统计接口缺参数校验**：修复后 `begin > end` 不再死循环，但会"静默返回空数据"。建议在 Controller 层加参数校验（`@NotNull` 或区间合法性判断），直接返回 `Result.error("日期区间不合法")`，避免前端拿到一串空图表还以为是没数据。
@@ -946,3 +1058,48 @@ while (!begin.isAfter(end)) {
 
 * 建议提交前把 MyBatis 日志级别打开（`logging.level.com.sky.mapper: debug`），核对实际执行的 SQL 是否符合预期——本次 `#{endTime}` 就是"能跑但语义错"的典型：不报错，但结果恒为 0。
 * **重命名类文件后记得 `mvn clean` 或在 IDEA 里 Rebuild**：否则 `target/classes` 里会残留旧的 `DishServicempI.class`、`ReditsConfiguration.class`，Spring 扫描到会多注册一个 `DishService` Bean（注入时报 `NoUniqueBeanDefinitionException`）和一个同名的 `redisTemplate` Bean，应用直接起不来。
+
+---
+
+# J.完结
+
+## 后端代码开发完毕
+
+**完结时间：2026-09-18**
+
+| 项目 | 内容 |
+| --- | --- |
+| 完结日期 | 2026-09-18 |
+| 最后一个提交 | `5d85132 导出运营数据报表`（2026-09-18 22:48） |
+| 完结后修复 | 导出报表明细数据未按天取值（2026-09-18，编译验证通过，待提交） |
+| 仓库 | https://github.com/WES-TO/sky-take-out（private） |
+| 分支 | master |
+
+## 完成范围
+
+| 端 | 已开发功能 |
+| --- | --- |
+| 管理端 | 员工管理、分类管理、菜品管理（含口味）、套餐管理、店铺营业状态、订单管理（搜索/统计/接单/拒单/取消/派送/完成）、数据统计（营业额 / 用户 / 订单 / Top10 销量）、工作台（今日数据 + 订单 / 菜品 / 套餐总览）、运营数据报表导出 |
+| 用户端 | 微信登录、分类 / 菜品 / 套餐浏览（Redis 缓存）、购物车、地址簿、下单、支付（本地调试版）、历史订单、订单详情、取消订单、再来一单、催单 |
+| 基础设施 | JWT 双拦截器、全局异常处理、AOP 公共字段自动填充、Spring Task 定时任务、WebSocket 来单提醒 / 催单、Nginx 反向代理与 WebSocket 转发 |
+
+## 技术栈回顾
+
+Spring Boot 2.7.3 · Spring MVC · MyBatis · MySQL · Druid · PageHelper · Redis + Spring Cache · Spring Task · WebSocket · POI · 阿里云 OSS · 百度地图开放平台 · JWT · Lombok · knife4j · Nginx
+
+## 部署链路
+
+```
+浏览器/H5 ──► Nginx(80) ──┬─► 静态资源 html/sky
+                          ├─► /api/  ──► Tomcat(8080) /admin/**  ──► MySQL
+                          ├─► /user/ ──► Tomcat(8080) /user/**   ──► Redis / MySQL
+                          └─► /ws/   ──► Tomcat(8080) WebSocket
+```
+
+## 后续可做（非阻塞项）
+
+* 前端 echarts 展示与导出按钮联调；
+* 微信支付真实对接（替换当前的本地调试版支付）；
+* 统计接口补参数校验（见 I 节"仍待处理"）；
+* 缓存加兜底 TTL、定时任务加分布式锁；
+* 配置文件中的明文密钥外置并重置（见 I 节）。

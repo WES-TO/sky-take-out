@@ -286,8 +286,10 @@ public class ReportServiceImpl implements ReportService {
             //明细数据
             for (int i = 0; i < 30; i++) {
                 LocalDate date = dateBegin.plusDays(i);
-                //查询某一天的营业数据
-                BusinessDataVO businessData = workspaceService.getBusinessData(beginTime, endTime);
+                //查询某一天的营业数据:每天单独取当天的最小/最大时间,不能用外层的30天区间
+                LocalDateTime beginOfDay = LocalDateTime.of(date, LocalTime.MIN);
+                LocalDateTime endOfDay = LocalDateTime.of(date, LocalTime.MAX);
+                BusinessDataVO businessData = workspaceService.getBusinessData(beginOfDay, endOfDay);
 
                 row = sheet.getRow(7 + i);
                 row.getCell(1).setCellValue(date.toString());
