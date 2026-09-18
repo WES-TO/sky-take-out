@@ -67,6 +67,7 @@
         </where>
     </update>
 
+
     <select id="sumByMap" resultType="java.lang.Double">
         select sum(amount) from orders
         <where>

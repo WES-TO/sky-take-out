@@ -70,6 +70,10 @@ public interface OrderMapper {
      * @param map 包含begin,end,status的Map
      * @return 订单营业额
      */
+    //小于 &lt;
+    //大于 &gt;
+    //小于等于 &lt;=;
+    //大于等于 &gt;=;
     Double sumByMap(Map map);
 
     /**

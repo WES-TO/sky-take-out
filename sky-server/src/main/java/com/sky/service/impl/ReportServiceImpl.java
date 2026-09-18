@@ -47,7 +47,7 @@ public class ReportServiceImpl implements ReportService {
 
         dateList.add(begin);
         // 每次增加1天每次增加1天，直到end
-        while (!begin.isAfter(end)) {
+        while (!begin.equals(end)) {
             //日期计算，每次增加1天
             begin = begin.plusDays(1);
             dateList.add(begin);
@@ -172,6 +172,7 @@ public class ReportServiceImpl implements ReportService {
 
         //计算时间范围内的订单总数
         Integer totalOrderCount = orderCountList.stream().reduce(Integer::sum).get();
+        //reduce方法用于对流中的元素进行累加操作,get方法用于获取累加结果
 
         //计算时间范围内的有效订单数
         Integer validOrderCount = validOrderCountList.stream().reduce(Integer::sum).get();
