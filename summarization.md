@@ -7,6 +7,7 @@ H5、Vue.js、ElementUI、apache echarts(展示图表)
 ## 2)网关层
 
 Nginx(http服务器),作用:负载均衡、反向代理、缓存、压缩等
+（详见 G 节：本项目 nginx.conf 的静态资源、反向代理、upstream 负载均衡、WebSocket 代理配置逐段说明）
 
 ## 3)应用层
 
@@ -35,6 +36,7 @@ Nginx(http服务器),作用:负载均衡、反向代理、缓存、压缩等
 * MySQL：关系型数据库, 本项目的核心业务数据都会采用MySQL进行存储。
 
 * Redis：基于key-value格式存储的内存数据库, 访问速度快, 经常使用它做缓存。
+    * 项目中用于：店铺营业状态(`SHOP_STATUS`)、用户端菜品缓存(`dish_<分类id>`)、用户端套餐缓存(`setmealCache::<分类id>`)，详见 F 节。
 
 * Mybatis：本项目持久层将会使用Mybatis开发。
 
@@ -495,7 +497,295 @@ Top10 销量是订单明细表与订单表的关联 + 分组 + 排序 + 截断�
 
 ---
 
-# F.常用注解说明
+---
+
+# F.Redis 详解
+
+## 1)在本项目里 Redis 承担什么
+
+| 用途 | key | 数据类型 | 说明 |
+| --- | --- | --- | --- |
+| 店铺营业状态 | `SHOP_STATUS` | String（存整数 1/0） | 管理端写、用户端读的开关量，读多写极少 |
+| 用户端菜品列表 | `dish_<categoryId>` | String（JDK 序列化的 List） | 手写 `RedisTemplate` 缓存 |
+| 用户端套餐列表 | `setmealCache::<categoryId>` | String（JDK 序列化的 Result） | Spring Cache 注解式缓存 |
+
+共同点：都是**读多写少**的数据。菜品/套餐的增删改、营业状态切换是低频操作，而用户端每次进首页都要查一遍，放 Redis 就是为了避免这些查询直接压到 MySQL。
+
+## 2)依赖、连接与配置
+
+* 依赖（`sky-server/pom.xml`）：
+    * `spring-boot-starter-data-redis`：客户端默认 **Lettuce**（基于 Netty，线程安全、支持异步，比老版 Jedis 更适合多线程共享连接）；
+    * `spring-boot-starter-cache`：提供 `@Cacheable`、`@CacheEvict` 等注解支持。
+* 连接配置（`application.yml` 读占位符，真实值在 `application-dev.yml`）：
+
+```yaml
+spring:
+  redis:
+    host: ${sky.redis.host}          # dev: localhost
+    port: ${sky.redis.port}          # dev: 6379
+    database: ${sky.redis.database}  # dev: 10
+```
+
+* **注意 `database: 10`**：Redis 默认有 16 个逻辑库（0~15），本项目用的是 **10 号库**。用 Another Redis Desktop Manager 等工具连上去默认看的是 db0，会以为"缓存没生效"，记得切到 db10。
+* 命令行查看（`-n 10` 指定库号）：
+
+```bash
+redis-cli -n 10 keys "dish_*"         # 查看菜品缓存 key（生产环境慎用 keys）
+redis-cli -n 10 get SHOP_STATUS       # 查看店铺营业状态
+redis-cli -n 10 ttl setmealCache::12  # 看套餐缓存过期时间，-1 表示永不过期
+redis-cli -n 10 dbsize                # 当前库 key 数量
+```
+
+## 3)RedisConfiguration：为什么必须自定义 RedisTemplate
+
+Spring Boot 自动配置的 `RedisTemplate` 默认使用 **JDK 序列化**，连 key 都会被写成带乱码前缀的二进制（`redis-cli` 里看到的是 `\xac\xed\x00\x05t\x00\x0cSHOP_STATUS` 这种东西，完全没法排查）。所以项目里自定义了一个：
+
+```java
+@Configuration
+public class RedisConfiguration {
+    @Bean
+    public RedisTemplate redisTemplate(RedisConnectionFactory redisConnectionFactory) {
+        RedisTemplate redisTemplate = new RedisTemplate();
+        redisTemplate.setConnectionFactory(redisConnectionFactory);   // 连接工厂由 Boot 自动配置
+        redisTemplate.setKeySerializer(new StringRedisSerializer());  // 关键：key 用字符串序列化
+        return redisTemplate;
+    }
+}
+```
+
+* **key 用 `StringRedisSerializer`** → Redis 里看到的就是可读的 `SHOP_STATUS`、`dish_1`。
+* **value 没改，仍是默认的 `JdkSerializationRedisSerializer`**，由此带来三个后果：
+    * 存入的对象必须实现 `Serializable`，否则运行时报 `NotSerializableException`（`Result`、`DishVO`、`Setmeal`、`SetmealVO` 都已实现）；
+    * 用 `redis-cli get` 看到的是乱码，属正常现象，不代表存坏了；
+    * 想要可读的 JSON，可以换成 `GenericJackson2JsonRedisSerializer`（本项目未用）。
+* 因为自己定义了名为 `redisTemplate` 的 Bean，Boot 自动配置的那个会退让，全项目统一走这一个。
+
+## 4)三处用法的代码
+
+**① 店铺营业状态（`ShopController`，管理端写、用户端读）**
+
+```java
+public static final String KEY = "SHOP_STATUS";
+
+@PutMapping("/{status}")                        // 管理端设置营业状态
+public Result setStatus(@PathVariable Integer status){
+    redisTemplate.opsForValue().set(KEY, status);
+    return Result.success();
+}
+```
+
+* `opsForValue()` 表示操作 String 类型的 value，整数值直接存。
+* 没有设置过期时间：营业状态是长期状态，应用重启后还要保留 —— 这正是用 Redis 而不是 JVM 静态变量的原因，多实例之间也能共享同一份状态。
+
+**② 菜品缓存（`com.sky.controller.user.DishController`，手写式）**
+
+```java
+String key = "dish_" + categoryId;                                        // 1. 拼 key
+List<DishVO> list = (List<DishVO>) redisTemplate.opsForValue().get(key);  // 2. 先查缓存
+if (list != null && !list.isEmpty()) {
+    return Result.success(list);                                          // 3. 命中直接返回
+}
+list = dishService.listWithFlavor(dish);                                  // 4. 未命中查库
+redisTemplate.opsForValue().set(key, list);                               // 5. 回写缓存
+```
+
+    这就是标准的 **Cache Aside（旁路缓存）** 模式：读的时候"先查缓存、未命中查库再回写"。
+    失效侧在管理端 `DishController`：新增/修改/删除/起售停售菜品后，用 `redisTemplate.keys("dish_*")` 拿到全部菜品 key 再批量 `delete`。
+
+**③ 套餐缓存（`com.sky.controller.user.SetmealController`，注解式）**
+
+```java
+@Cacheable(cacheNames = "setmealCache", key = "#categoryId")   // 读：命中则不执行方法体
+public Result<List<Setmeal>> list(Long categoryId) { ... }
+
+// 管理端 SetmealController
+@CacheEvict(cacheNames = "setmealCache", key = "#setmealDTO.categoryId")  // 改单个分类，精确清
+@CacheEvict(cacheNames = "setmealCache", allEntries = true)               // 新增/删除/批量改，全清
+```
+
+## 5)两种缓存写法对比
+
+| 维度 | 手写 RedisTemplate（菜品、营业状态） | Spring Cache 注解（套餐） |
+| --- | --- | --- |
+| key 生成 | 自己拼字符串 `dish_1` | 框架按 `cacheNames::参数` 生成 `setmealCache::1` |
+| 序列化 | 受自定义 `RedisTemplate` 影响 | 由 `RedisCacheManager` 决定（key 字符串、value JDK） |
+| 失效 | 自己调 `delete`，通常整片清 | `@CacheEvict` 按 key 清或 `allEntries` 全清 |
+| 代码量 | 多，每个方法都要写查缓存/回写 | 少，一个注解搞定 |
+| 可控性 | 高，可加过期时间、可写复杂判断 | 低，但足够应付常规场景 |
+
+> 一个常见坑：`@Cacheable` 靠**代理**生效，同一个类里 A 方法直接调 B 方法不会走缓存。本项目注解都加在 Controller 上、由容器调用，所以没有这个问题。
+
+## 6)缓存相关的问题与现状
+
+* **过期时间**：Spring Boot 的 `RedisCacheManager` 默认**不给缓存设 TTL**（永不过期），项目里也没有自定义 `RedisCacheConfiguration`，所以 `setmealCache::*` 只能靠 `@CacheEvict` 清；`dish_*` 同样没有过期时间。建议加一个兜底 TTL（如 30 分钟），防止漏清造成长期脏数据。
+* **一致性**：采用"先改库、再清缓存"，单机下没问题；集群并发下存在"清完缓存又被旧数据回写"的窗口，可用延迟双删或订阅 binlog 解决。
+* **缓存穿透 / 击穿 / 雪崩**：本项目均未处理（没有空值缓存、没有互斥锁或逻辑过期、没给 key 加随机过期时间）。数据量小暂时不受影响，但这是高频考点。
+* **`keys` 命令**：`redisTemplate.keys("dish_*")` 底层是 Redis 的 `KEYS`，会**全库扫描并阻塞单线程的 Redis**。本项目 key 数量可控所以可接受，生产环境应改用 `SCAN` 或用一个 Set 记录待清理的 key。
+
+## 7)Redis 的其他常见用途（本项目未用，供了解）
+
+* **分布式锁**（`SETNX` + 过期时间，或用 Redisson）—— 可解决定时任务在多实例下重复执行的问题；
+* **登录凭证 / 验证码存储**—— 本项目 JWT 是无状态的、没存 Redis，因此**退出登录只能前端删令牌，服务端无法主动让令牌失效**；
+* 计数器、排行榜（ZSet）、简单消息队列（List / Stream）。
+
+---
+
+# G.Nginx 详解
+
+## 1)在本项目里 Nginx 承担什么
+
+| 角色 | 对应配置 | 作用 |
+| --- | --- | --- |
+| 静态资源服务器 | `location / { root html/sky; }` | 部署管理端 Vue 打包产物（`html/sky`），浏览器直接取 html/css/js |
+| 反向代理 | `location /api/`、`location /user/` | 把前端请求转发给后端 `127.0.0.1:8080`，对前端隐藏后端真实地址 |
+| 负载均衡 | `upstream webservers` + `weight` | 后端多实例时按权重分流 |
+| WebSocket 代理 | `location /ws/` | 转发长连接，支撑来单提醒 / 催单 |
+
+一句话：**前端只认 `http://localhost`（80 端口），请求先到 Nginx，由它决定哪些直接返回文件、哪些转给后端。**
+
+## 2)配置文件的层级结构
+
+```
+nginx.conf
+├── 全局块          worker_processes 1;                  # 工作进程数
+├── events 块       worker_connections 1024;             # 单进程最大连接数
+└── http 块
+    ├── map $http_upgrade $connection_upgrade            # WebSocket 变量映射
+    ├── upstream webservers { server 127.0.0.1:8080; }   # 后端服务器组
+    └── server 块                                        # 一个虚拟主机
+        ├── listen 80; server_name localhost;
+        └── location 块                                  # 按 URI 前缀匹配，决定怎么处理
+```
+
+* Nginx 是 **master + worker** 多进程模型：master 读配置、管进程，worker 处理请求，所以改完配置可以 `nginx -s reload` 平滑生效、不中断已有连接。
+* `worker_processes 1 × worker_connections 1024` ≈ 理论上限 1024 个连接，学习环境足够。
+
+## 3)本项目 nginx.conf 逐段解读
+
+**① WebSocket 需要的变量映射**
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+```
+
+    请求头 `Upgrade` 有值时（WebSocket 握手），`$connection_upgrade` 取 `upgrade`；普通 HTTP 请求（`Upgrade` 为空）取 `close`。有了它，后面同一个 `proxy_set_header Connection` 才能同时兼容两种请求。
+
+**② 后端服务器组（负载均衡）**
+
+```nginx
+upstream webservers {
+    server 127.0.0.1:8080 weight=90;
+    #server 127.0.0.1:8088 weight=10;
+}
+```
+
+    * `upstream` 定义一个后端池，`proxy_pass http://webservers/...` 就是请求这个池。
+    * `weight` 是权重，默认策略为**轮询**：把 8088 那行取消注释后，大约每 10 次请求有 9 次打到 8080、1 次打到 8088。
+    * 其他策略：`ip_hash`（同一 IP 固定打同一台，缓解 session 问题）、`least_conn`（连接数最少优先）。
+    * 当前只启用了 8080 一个节点，本质还是转发，但配置已为水平扩容留好位置。
+
+**③ 静态资源（前端页面）**
+
+```nginx
+location / {
+    root html/sky;
+    index index.html index.htm;
+}
+```
+
+    访问 `http://localhost/` 时到 Nginx 安装目录下的 `html/sky/` 找文件，`index.html` 是入口。前端重新打包后，把新的 dist 内容覆盖进 `html/sky` 即可，不用重启 Nginx。
+
+**④ 管理端接口反向代理（带路径重写）**
+
+```nginx
+location /api/ {
+    proxy_pass http://localhost:8080/admin/;
+}
+```
+
+    * 前端（管理端）请求 `/api/employee/login`，而后端接口是 `/admin/employee/login`；
+    * `proxy_pass` 结尾**带 `/`**，Nginx 会把 location 匹配到的 `/api/` 替换成 `/admin/`，完成路径重写；
+    * 这里直接写 `localhost:8080` 而没走 upstream，想用负载均衡应改成 `http://webservers/admin/`（下面那行注释就是备用写法）。
+
+**⑤ 用户端接口反向代理（路径原样透传）**
+
+```nginx
+location /user/ {
+    proxy_pass http://webservers/user/;
+}
+```
+
+    前端请求 `/user/user/login`，转发后仍是 `/user/user/login`（location 前缀与 proxy_pass 后缀一致，相当于不改写），走 upstream 因此享受负载均衡。
+
+**⑥ WebSocket 代理**
+
+```nginx
+location /ws/ {
+    proxy_pass http://webservers/ws/;
+    proxy_http_version 1.1;                              # WebSocket 握手必须 1.1
+    proxy_read_timeout 3600s;                            # 长连接空闲超时
+    proxy_set_header Upgrade $http_upgrade;              # 透传 Upgrade
+    proxy_set_header Connection "$connection_upgrade";   # 配合 map 使用
+}
+```
+
+## 4)关键点与常见坑
+
+1. **`proxy_pass` 结尾带不带 `/` 完全不一样**
+    * 带斜杠：`location /api/ { proxy_pass http://localhost:8080/admin/; }` → 请求 `/api/x` 变成 `/admin/x`（匹配部分被替换）；
+    * 不带斜杠：`proxy_pass http://localhost:8080;` → `/api/x` 原样拼在后面，仍带 `/api` 前缀发给后端，后端没有这个前缀就是 404。
+
+2. **WebSocket 三件套（少一个都不行）**
+    * `proxy_http_version 1.1`：HTTP/1.0 不支持 Upgrade，不写握手直接失败；
+    * `proxy_set_header Upgrade` + `proxy_set_header Connection`：不写会返回 400；
+    * `proxy_read_timeout`：Nginx 默认 60 秒无数据就断开，而来单推送可能几小时才有一条消息，必须改大（本项目 3600s），否则表现为"页面放一会儿就收不到来单提醒了"。
+
+3. **不要用 `location /` 兜住所有接口**：那样 `/api/`、`/user/` 的请求也会去 `html/sky` 找静态文件而 404。Nginx 的 location 是**最长前缀优先**，`location /` 只是兜底。
+
+4. **常见报错对照**
+
+| 现象 | 原因 |
+| --- | --- |
+| 502 Bad Gateway | 后端没启动，或 upstream 里的端口不通 |
+| 接口 404 | `proxy_pass` 路径重写不对，或前后端请求方法不一致（GET/POST 用混） |
+| 打开首页 404 / 白屏 | `root html/sky` 路径不对，前端 dist 没放进去 |
+| WebSocket 连不上 / 秒断 | 缺 WebSocket 三件套，或 `proxy_read_timeout` 太小 |
+| 改了配置不生效 | 忘记执行 `nginx -s reload` |
+
+5. **为什么要有 Nginx，不能前端直接调 8080？**
+    * **同源**：页面和接口都在 80 端口，浏览器不认为跨域，省去跨域配置；
+    * **解耦**：后端 IP/端口变化只改 Nginx，前端不用重新打包；
+    * **性能**：静态文件由 Nginx 高效返回（配置里 `sendfile on`），不占用 Java 线程；
+    * **扩展**：加机器只需往 upstream 加一行，即实现负载均衡。
+
+## 5)常用运维命令与请求链路
+
+```bash
+nginx -t                  # 校验配置语法（改完配置先跑这个）
+start nginx               # Windows 启动（Linux: ./nginx）
+nginx -s reload           # 重载配置，不中断已有连接
+nginx -s stop             # 快速停止
+nginx -s quit             # 优雅停止（处理完已有请求再退出）
+tasklist | findstr nginx  # Windows 查看进程是否在运行
+```
+
+* 本项目 Nginx 目录：`D:\811nginx\nginx-1.20.2`，前端产物在 `html\sky`，配置文件 `conf\nginx.conf`。
+* **本地调试小技巧**：`/doc.html`（knife4j 接口文档）没有配反向代理，要走 `http://localhost:8080/doc.html` 直连后端，从 80 端口访问不到。
+* 完整请求链路：
+
+```
+浏览器 http://localhost/                   → Nginx(80) 返回 html/sky 静态页面
+浏览器 http://localhost/api/employee/login → Nginx 转发 → Tomcat(8080) /admin/employee/login → MySQL
+小程序 http://localhost/user/dish/list     → Nginx 转发 → Tomcat(8080) /user/dish/list       → Redis 命中 / MySQL
+浏览器 ws://localhost/ws/1                 → Nginx 升级为 WebSocket → 后端 WebSocketServer
+```
+
+---
+
+# H.常用注解说明
 
 > 项目中每个注解"为什么加、加了有什么用"，按类别汇总。注解本身不增加功能，只是给框架看的"标记"，真正的逻辑由框架扫描到注解后执行。
 
@@ -605,7 +895,7 @@ Top10 销量是订单明细表与订单表的关联 + 分组 + 排序 + 截断�
 
 ---
 
-# G.待办与已知问题
+# I.待办与已知问题
 
 ## 1)尚未开发
 
@@ -648,7 +938,8 @@ while (!begin.isAfter(end)) {
 
 * **统计接口缺参数校验**：修复后 `begin > end` 不再死循环，但会"静默返回空数据"。建议在 Controller 层加参数校验（`@NotNull` 或区间合法性判断），直接返回 `Result.error("日期区间不合法")`，避免前端拿到一串空图表还以为是没数据。
 * **定时任务没有分布式锁**：`OrderTask` 的两个任务在多实例部署时会各跑一遍（结果幂等但白做），建议引入 Redisson 分布式锁，或只让一个实例执行定时任务。
-* **缓存更新策略较粗**：菜品缓存 `keys("dish_*")` 全量清空、套餐缓存 `allEntries = true` 全清，并发写时命中率抖动；且都是"先改库、再清缓存"，集群环境下存在短暂不一致窗口。
+* **缓存更新策略较粗**：菜品缓存 `keys("dish_*")` 全量清空、套餐缓存 `allEntries = true` 全清，并发写时命中率抖动；且都是"先改库、再清缓存"，集群环境下存在短暂不一致窗口。另外缓存都没有兜底过期时间（详见 F 节第 6 条）。
+* **配置文件中的明文密钥已提交到 git**：`application-dev.yml` 里的 OSS `access-key-secret`、微信 `secret`、百度地图 `ak`、数据库密码都是明文，且该文件已被 git 跟踪（`git ls-files sky-server/src/main/resources/` 能查到），也就是说**这些密钥已经进入 git 历史**。建议：改成环境变量或不入库的本地配置文件（`.gitignore` 排除，另建 `application-dev.yml.example` 模板），并到阿里云 / 微信 / 百度控制台**重置这些密钥**，必要时用 `git filter-repo` 清理历史。
 * **未做联调验证**：以上修改只做了编译验证（`mvn clean compile` 通过），没有启动服务连数据库跑一遍，统计数据的实际数值待联调确认。
 
 ## 4)代码规范层面的建议
