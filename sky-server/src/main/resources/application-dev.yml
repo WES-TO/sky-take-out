@@ -5,20 +5,20 @@ sky:
     port: 3306
     database: sky_take_out
     username: root
-    password: 123456
+    password: ${MYSQL_PASSWORD:your_mysql_password}
   alioss:
-    endpoint:  oss-cn-beijing.aliyuncs.com
-    access-key-id: LTAI5t5mUZ6Fc6cJMUhF4f6f
-    access-key-secret: YTWm1axqOWSg3aIgBwMTh7cvu5whrx
-    bucket-name: java-go-study
+    endpoint: ${ALIOSS_ENDPOINT:oss-cn-beijing.aliyuncs.com}
+    access-key-id: ${ALIOSS_ACCESS_KEY_ID:your_access_key_id}
+    access-key-secret: ${ALIOSS_ACCESS_KEY_SECRET:your_access_key_secret}
+    bucket-name: ${ALIOSS_BUCKET_NAME:your_bucket_name}
   redis:
     host: localhost
     port: 6379
     database: 10
   wechat:
-    appid: wx1d30f2d5944452b3
-    secret: 0ff4af5c5918501081a7d163d8248901
+    appid: ${WECHAT_APPID:your_wechat_appid}
+    secret: ${WECHAT_SECRET:your_wechat_secret}
   shop:
-    address: 郑州市新郑市学院路
+    address: ${SHOP_ADDRESS:your_shop_address}
   baidu:
-    ak: fVussCMPjV15DEd7RRewGesJZhxzp11J
+    ak: ${BAIDU_AK:your_baidu_ak}
